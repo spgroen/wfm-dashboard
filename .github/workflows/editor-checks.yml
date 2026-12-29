@@ -1,0 +1,18 @@
+name: Dashboard checks
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  editor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/editor.test.mjs
+      - run: npm install --no-save --package-lock=false puppeteer@25.19.0
+      - run: node tests/browser-editor.mjs

@@ -9,7 +9,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src data:; img-src data:; connect-src https://qxzfypsvtfsqnkgokapu.supabase.co; base-uri 'none'; form-action 'none';">
   <title>Projectdashboard</title>
   <link rel="stylesheet" href="./tokens.css">
-  <link rel="stylesheet" href="./style.css?v=5">
+  <link rel="stylesheet" href="./style.css?v=6">
 </head>
 <body class="locked">
   <a class="skip" href="#main">Naar inhoud</a>
@@ -18,6 +18,7 @@
       <div class="app-title" id="appTitle">Projectdashboard</div>
       <div class="top-actions">
         <span class="freshness" id="freshness">Geen logboek geladen</span>
+        <button id="editDashboard" class="button editor-trigger" type="button" aria-haspopup="dialog" hidden>Bewerken</button>
         <button id="theme" class="button icon-button" aria-label="Licht thema" type="button">☀</button>
         <button id="load" class="button primary" type="button">Uitloggen</button>
       </div>
@@ -37,7 +38,32 @@
       </main>
     </div>
   </div>
+  <dialog id="dashboardEditor" class="dashboard-editor" aria-labelledby="editTitle" aria-describedby="editHelp">
+    <div class="edit-header">
+      <div><h2 id="editTitle">Dashboard bewerken</h2><p id="editHelp" class="caption">Wijzig een bestaand onderdeel. Opslaan werkt alleen als er geen nieuwere versie is.</p></div>
+    </div>
+    <div class="edit-scroll">
+      <div class="edit-selectors">
+        <label>Document<select id="editDocument"><option value="cao">CAO-logboek</option><option value="plan">Centrale roadmap</option></select></label>
+        <label><span id="editItemLabel">Onderdeel</span><select id="editItem"></select></label>
+      </div>
+      <div class="edit-grid">
+        <div id="editFields"></div>
+        <div id="editPreviewWrap"><div class="caption">Voorbeeld</div><div class="markdown edit-preview" id="editPreview"></div></div>
+      </div>
+    </div>
+    <div class="edit-footer">
+      <p class="edit-status" id="editStatus" role="status" aria-live="polite"></p>
+      <div class="edit-actions">
+        <button id="editReload" type="button" class="button" hidden>Nieuwste versie laden</button>
+        <button id="editCopy" type="button" class="button">Concept kopiëren</button>
+        <div class="edit-spacer"></div>
+        <button id="editCancel" type="button" class="button">Annuleren</button>
+        <button id="editSave" type="button" class="button primary" disabled>Opslaan</button>
+      </div>
+    </div>
+  </dialog>
   <div id="toast" class="toast" aria-live="polite"></div>
-  <script type="module" src="./app.js?v=5"></script>
+  <script type="module" src="./app.js?v=6"></script>
 </body>
 </html>
