@@ -90,9 +90,62 @@ function tile(i){
  return go('p/'+i,'<span><strong>'+esc(p[0])+'</strong><small>'+esc(p.slice(3).find((_,j)=>tone(status(i,j))!=='good')?.split('|')[0]||'Afgerond')+'</small></span>'+bar(n,t)+pill(s,tone(s))+'<span>›</span>','project')
 }
 function title(t,sub,action=''){return '<div class="pageheading"><div><h1>'+esc(t)+'</h1><p>'+esc(sub)+'</p></div>'+action+'</div>'}
+function roadmapViews(path,all,unique,lanes,highlights){
+ const [_,view='tijdlijn',arg]=path.split('/')
+ const tabs={tijdlijn:'Tijdlijn',samenhang:'Samenhang',stromen:'Werkstromen',mijlpalen:'Mijlpalen',voortgang:'Voortgang'}
+ const selected=Object.hasOwn(tabs,view)?view:'tijdlijn'
+ const nav='<nav class="rm-tabs" aria-label="Roadmapweergave">'+Object.entries(tabs).map(([id,label])=>go('map/'+id,label,'button '+(id===selected?'primary':''))).join('')+'</nav>'
+ const ids=plan.map((p,i)=>i).sort((a,b)=>plan[a][1]-plan[b][1])
+ const before=i=>plan[i][2].filter(j=>plan[j])
+ const after=i=>ids.filter(j=>before(j).includes(i))
+ const open=i=>before(i).filter(j=>counts(j)[0]<counts(j)[1])
+ const name=i=>esc(plan[i][0])
+ const next=i=>all.find(x=>x.i===i && x.kind!=='good')
+ const card=i=>{
+   const [n,t,s]=counts(i)
+   return go('p/'+i,'<strong>'+name(i)+' ↗</strong>'+pill(s,tone(s))+'<small>'+esc(next(i)?.label||'Afgerond')+'</small>'+bar(n,t),'rm-card')
+ }
+ const note=t=>'<p class="rm-note">'+t+'</p>'
+ const wrap=(h,body)=>nav+panel(h,body)
+ if(selected==='tijdlijn'){
+   const columns=phases.map((p,k)=>'<section>'+go('phase/'+k,esc(p)+' ›','rm-phase')+ids.filter(i=>plan[i][1]===k).map(card).join('')+'</section>')
+   return wrap('Planning per fase',note('Lees van links naar rechts. Elke kaart toont de eerstvolgende open mijlpaal. De kolombreedte zegt niets over de duur.')+'<div class="rm-grid">'+columns.join('')+'</div>')+highlights
+ }
+ if(selected==='samenhang'){
+   const i=ids.includes(Number(arg))?Number(arg):ids[0]
+   const pick=j=>go('map/samenhang/'+j,name(j),'button small '+(j===i?'primary':''))
+   const group=(title,list,empty)=>'<section><h3>'+title+'</h3>'+ (list.map(j=>go('map/samenhang/'+j,'<strong>'+name(j)+'</strong><small>'+esc(counts(j)[2])+'</small>','rm-card')).join('')||note(empty))+'</section>'
+   const children=new Set([i])
+   for(const j of children)after(j).forEach(k=>children.add(k))
+   const indirect=ids.filter(j=>j!==i&&children.has(j)&&!after(i).includes(j))
+   return wrap('Wat hangt van elkaar af?', '<div class="rm-tabs">'+ids.map(pick).join('')+'</div>'+
+    '<div class="rm-flow">'+group('Vereist',before(i),'Geen voorganger')+'<section><h3>Geselecteerd</h3>'+card(i)+'</section>'+group('Direct vervolg',after(i),'Geen vervolg')+'</div>'+
+    (indirect.length?'<h3>Indirect afhankelijk</h3><div class="rm-tabs">'+indirect.map(pick).join('')+'</div>':'')+note('Kies een buur om de keten verder te volgen. Een koppeling geeft geen bevestigde blokkade aan.'))
+ }
+ if(selected==='stromen'){
+   const groups=['In uitvoering','Geen open voorganger','Open voorgangers','Afgerond']
+   const lane=i=>!next(i)?3:all.some(x=>x.i===i&&x.kind==='current'&&!(i===1&&x.j===0))?0:open(i).length?2:1
+   return wrap('Parallelle werkstromen',note('Projecten zonder open voorganger kunnen mogelijk tegelijk starten. Capaciteit en goedkeuring zijn hierin niet meegenomen.')+
+    '<div class="rm-grid rm-four">'+groups.map((label,k)=>{
+     const items=ids.filter(i=>lane(i)===k)
+     return '<section><h3>'+label+' · '+items.length+'</h3>'+items.map(i=>card(i)+(open(i).length?go('map/samenhang/'+i,'Nog open · '+open(i).map(name).join(', ')+' →','rm-link'):'')).join('')+(!items.length?note('Geen projecten'):'')+'</section>'
+    }).join('')+'</div>')
+ }
+ if(selected==='mijlpalen'){
+   const filters={alle:'Alle',current:'Actief',good:'Afgerond',open:'Open'}
+   const key=Object.hasOwn(filters,arg)?arg:'alle'
+   const matches=k=>unique.filter(x=>k==='alle'||(k==='open'?x.kind!=='good':x.kind===k))
+   return wrap('Mijlpalen', '<div class="rm-tabs">'+Object.entries(filters).map(([k,t])=>go('map/mijlpalen/'+k,t+' · '+matches(k).length,'button small '+(key===k?'primary':''))).join('')+'</div>'+note('De gedeelde rekenkern telt één keer in de filters.')+
+   (key==='alle'?lanes:matches(key).map(x=>go('p/'+x.i,'<strong>'+esc(x.label)+'</strong> '+pill(x.s,x.kind)+'<small>'+name(x.i)+' · '+esc(x.detail)+'</small>','rm-card')).join('')||note('Geen mijlpalen in deze selectie.')))
+ }
+ return wrap('Voortgang per deelproject',note('Elk segment is één mijlpaal. Groen is afgerond, blauw is actief. De gedeelde rekenkern staat in beide rijen en telt bovenaan één keer.')+ids.map(i=>{
+   const [n,t,s]=counts(i)
+   return '<div class="rm-row">'+go('p/'+i,name(i)+' ›','rm-link')+'<div>'+all.filter(x=>x.i===i).map(x=>'<button data-to="p/'+i+'" class="rm-seg '+x.kind+'" title="'+esc(x.label+' · '+x.s)+'" aria-label="'+esc(x.label+' · '+x.s)+'">'+(x.kind==='good'?'✓':x.kind==='current'?'●':'–')+'</button>').join('')+'</div><strong>'+n+'/'+t+' · '+Math.round(n/t*100)+'%</strong></div>'
+ }).join(''))
+}
 function board(path){
  const d=state.modules.get('cao').doc
- const full=path==='map',f=Number(path.split('/')[1])
+ const full=path==='map'||path.startsWith('map/'),f=Number(path.split('/')[1])
  const ids=plan.map((_,i)=>i)
  if(path.startsWith('p/')&&plan[f]){
  const [name,phase,deps,...items]=plan[f], [n,t,s]=counts(f)
@@ -134,14 +187,15 @@ function board(path){
   }).join('')+'</div></div>'
  }
  const lanes=phases.map((name,j)=>phase&&f!==j?'':'<section class="lane">'+go('phase/'+j,esc(name)+' ›','lanehead')+ids.filter(i=>plan[i][1]===j).map(track).join('')+'</section>').join('')
- return head+strip+(phase?'':highlights)+panel('Mijlpalen per deelproject',lanes,'<span class="caption">Volgorde per rij · gedeelde rekenkern telt één keer</span>')
+ if(full)return head+strip+roadmapViews(path,all,unique,lanes,highlights)
+ return head+strip+panel('Mijlpalen per deelproject',lanes,'<span class="caption">Volgorde per rij · gedeelde rekenkern telt één keer</span>')
 }
 function render(){
  if(!plan.length)return
  const path=location.hash.slice(2),[,id,tab]=path.split('/')
  const m=path.startsWith('module/')&&state.modules.get(id)
  state.route=m?{kind:'module',id,tab:Object.hasOwn(TAB_NAMES,tab)?tab:'overview'}:{kind:'home'}
- byId('navigation').innerHTML=['Overzicht','Centrale roadmap','CAO-logboek'].map((t,i)=>go(['','map','module/cao/overview'][i],t,'nav-item '+([!path,path==='map'||path.startsWith('phase/'),m][i]?'active':''))).join('')
+ byId('navigation').innerHTML=['Overzicht','Centrale roadmap','CAO-logboek'].map((t,i)=>go(['','map','module/cao/overview'][i],t,'nav-item '+([!path,path==='map'||path.startsWith('map/')||path.startsWith('phase/'),m][i]?'active':''))).join('')
  byId('workstreams').innerHTML=plan.map(([name],i)=>go('p/'+i,esc(name),'nav-item '+(path==='p/'+i?'active':''))).join('')
  byId('content').innerHTML=m?moduleView(m):board(path)
  if(byId('searchBox'))byId('searchBox').oninput=e=>{state.search=e.target.value;byId('filteredList').innerHTML=filterList(m,state.route.tab)}
