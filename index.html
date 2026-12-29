@@ -6,12 +6,12 @@
   <meta name="color-scheme" content="light dark">
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src data:; img-src data:; connect-src https://qxzfypsvtfsqnkgokapu.supabase.co; base-uri 'none'; form-action 'none';">
   <title>Projectdashboard</title>
   <link rel="stylesheet" href="./tokens.css">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=3">
 </head>
-<body>
+<body class="locked">
   <a class="skip" href="#main">Naar inhoud</a>
   <div class="shell">
     <header class="topbar">
@@ -19,8 +19,7 @@
       <div class="top-actions">
         <span class="freshness" id="freshness">Geen logboek geladen</span>
         <button id="theme" class="button icon-button" aria-label="Licht thema" type="button">☀</button>
-        <button id="load" class="button primary" type="button">MD inlezen</button>
-        <input id="file" type="file" multiple accept=".md,.markdown,text/markdown,text/plain" hidden>
+        <button id="load" class="button primary" type="button">Uitloggen</button>
       </div>
     </header>
     <div class="body">
@@ -28,10 +27,8 @@
         <div class="side-inner">
           <div class="nav-group caps">Project</div>
           <nav id="navigation"></nav>
-          <div class="nav-group caps">Werkstromen</div>
+          <div class="nav-group caps">Deelprojecten</div>
           <div id="workstreams"></div>
-          <button class="button full" id="addModule" type="button">+ Werkstroom inlezen</button>
-          <div class="side-bottom"><button class="button full" id="clear" type="button">Ingelezen gegevens wissen</button><div class="caption">Bestanden blijven in dit browsertabblad.</div></div>
         </div>
       </aside>
       <main id="main" class="main" tabindex="-1">
@@ -41,6 +38,6 @@
     </div>
   </div>
   <div id="toast" class="toast" aria-live="polite"></div>
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=3"></script>
 </body>
 </html>
