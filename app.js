@@ -1,4 +1,5 @@
 import {parseLogbook,clean,esc,inline,markdown,tableHtml} from './parser.js';
+import {createEditor,PLAN_PHASES,parsePlan} from './editor.js?v=6';
 
 const byId=id=>document.getElementById(id);
 const state={modules:new Map(),route:{kind:'home'},theme:'dark',filter:'all',search:''};
@@ -20,7 +21,7 @@ function ingest(raw,name){
 }
 function notify(text){const t=byId('toast');t.textContent=text;t.classList.add('visible');clearTimeout(notify.timer);notify.timer=setTimeout(()=>t.classList.remove('visible'),2600)}
 function notice(text){byId('notice').innerHTML=text?'<div class="state bad">'+esc(text)+'</div>':''}
-function tone(input){const s=String(input??'');if(/✅|afgerond|afgesloten|opgeleverd|klaar|goedgekeurd|samengevoegd/i.test(s)&&!/nog niet|wacht|voorstel/i.test(s))return 'good';if(/🔵|actief|uitvoering|eerstvolgend|aansluitend|bouwen/i.test(s))return 'current';if(/🟡|wacht|voorgesteld|voorbereiden|beperking/i.test(s))return 'info';if(/⛔|blokkerend|no.go|kritiek/i.test(s))return 'bad';return 'neutral'}
+function tone(input){const s=String(input??'');if(/⛔|blokkerend|geblokkeerd|no[ -]?go|kritiek|niet (?:goedgekeurd|afgerond|opgeleverd|klaar|samengevoegd)/i.test(s))return 'bad';if(/✅|afgerond|afgesloten|opgeleverd|klaar|goedgekeurd|samengevoegd/i.test(s)&&!/nog niet|wacht|voorstel/i.test(s))return 'good';if(/🔵|actief|uitvoering|eerstvolgend|aansluitend|bouwen/i.test(s))return 'current';if(/🟡|wacht|voorgesteld|voorbereiden|beperking/i.test(s))return 'info';if(/⛔|blokkerend|no.go|kritiek/i.test(s))return 'bad';return 'neutral'}
 function pill(label,t='neutral'){return '<span class="pill '+(t==='current'?'info':t)+'">'+esc(clean(label)||'Niet vermeld')+'</span>'}
 function marker(t){return '<span class="row-marker '+t+'">'+(t==='good'?'✓':t==='current'?'●':t==='info'?'·':'○')+'</span>'}
 function b(label,attrs='',cls=''){return '<button type="button" class="button '+cls+'" '+attrs+'>'+esc(label)+'</button>'}
@@ -70,19 +71,19 @@ function documentPage(m){return '<section class="panel"><div class="panel-head">
 function moduleView(m){const t=state.route.tab;return '<div class="pageheading"><div><h1>'+esc(m.name)+'</h1><p>'+esc(m.doc.date)+'</p></div>'+b('Projectoverzicht','data-home','small')+'</div><div class="tabs" role="navigation" aria-label="Werkstroomnavigatie">'+Object.entries(TAB_NAMES).map(([id,name])=>'<button class="tab '+(t===id?'active':'')+'" data-tab="'+esc(id)+'" '+(t===id?'aria-current="page"':'')+'>'+esc(name)+'</button>').join('')+'</div>'+({overview,roadmap,sessions,tasks,risks:x=>listSearch(x,'risks'),history:x=>listSearch(x,'history'),document:documentPage}[t]||overview)(m)}
 async function copy(text){try{await navigator.clipboard.writeText(text);notify('Opdracht gekopieerd')}catch{const t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.append(t);t.select();const ok=document.execCommand('copy');t.remove();notify(ok?'Opdracht gekopieerd':'Niet gekopieerd; selecteer de tekst handmatig.')}}
 function download(m){const url=URL.createObjectURL(new Blob([m.doc.raw+'\n'],{type:'text/markdown;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=m.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
-const phases=['Fundament','Werkvloer','Loonexport','Pilot','Livegang']
-let plan=[],versionId='',token='',epoch=0
+const phases=PLAN_PHASES
+let plan=[],versionId='',token='',epoch=0,syncGeneration=0,editAllowed=false,rowsById=new Map()
 const api='https://qxzfypsvtfsqnkgokapu.supabase.co',key='sb_publishable_GUUCVmJ9zEzpB7V-TmoqkA_JZ4rUVzR'
 const go=(path,title,cls='button')=>'<button class="'+cls+'" data-to="'+path+'">'+title+'</button>'
 function status(i,j){
  if(i===1&&j===0)return status(0,1)
- if(i!==0)return plan[i].status?.[j]||'Voorstel'
+ if(i!==0)return plan[i][j+3]?.split('|')[2]||'Voorstel'
  const r=state.modules.get('cao').doc.roadmap.rows.find(r=>clean(r[0]).startsWith(String(j+1)))
  return clean(r?.[1])||'Onbekend'
 }
 function counts(i){
  const a=plan[i].slice(3).map((_,j)=>status(i,j))
- return [a.filter(x=>tone(x)==='good').length,a.length,a.includes('Actief')?'Actief':a.every(x=>tone(x)==='good')?'Afgerond':a.includes('Voorstel')?'Voorstel':'Gepland']
+ return [a.filter(x=>tone(x)==='good').length,a.length,a.includes('Geblokkeerd')?'Geblokkeerd':a.includes('Actief')?'Actief':a.every(x=>tone(x)==='good')?'Afgerond':a.includes('Voorstel')?'Voorstel':'Gepland']
 }
 function bar(n,t){return '<div class="meter"><progress value="'+n+'" max="'+t+'"></progress><small>'+n+' / '+t+'</small></div>'}
 function tile(i){
@@ -211,8 +212,48 @@ document.addEventListener('click',e=>{
 onhashchange=()=>{state.search='';state.filter='all';render();byId('main').scrollTop=0;window.scrollTo(0,0)}
 byId('theme').onclick=()=>{document.documentElement.dataset.theme=state.theme=state.theme==='dark'?'light':'dark';byId('theme').textContent=state.theme==='dark'?'☀':'☾'}
 const request=(path,body)=>fetch(api+path,{method:body?'POST':'GET',headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)})
+const editor=createEditor({
+ getRows:()=>rowsById,
+ canEdit:()=>editAllowed&&!!token,
+ currentView:()=>{
+  const path=location.hash.slice(2);
+  if(path.startsWith('module/cao/')){
+   const tab=path.split('/')[2],map={overview:0,roadmap:1,sessions:2,tasks:3,history:4,risks:5,document:0};
+   return {docId:'cao',item:map[tab]??0};
+  }
+  return {docId:'plan',item:path.startsWith('p/')?Number(path.split('/')[1])||0:0};
+ },
+ save:async(id,expected,body)=>{
+  const stamp=epoch;syncGeneration++;
+  let response;
+  try{response=await request('/rest/v1/rpc/wfm_dashboard_save',{p_id:id,p_expected_updated_at:expected,p_body:body})}
+  catch{throw Error('Geen bevestiging van de server. Je concept blijft behouden; laad eerst de nieuwste versie.')}
+  if(stamp!==epoch)throw Error('De sessie is beëindigd. Log opnieuw in.');
+  if(response.status===401||response.status===403){editAllowed=false;editor.update();throw Error('Geen geldige schrijfmachtiging. Je concept is niet opgeslagen.')}
+  if(!response.ok)throw Error('Opslaan mislukt op de server. Je concept blijft behouden.')
+  const result=await response.json();
+  if(stamp!==epoch)throw Error('De sessie is beëindigd. Log opnieuw in.');
+  if(!Array.isArray(result)||result.length>1)throw Error('Onverwacht antwoord bij opslaan.');
+  return result[0]??null;
+ },
+ reload:async()=>{
+  const stamp=epoch,generation=++syncGeneration;
+  const response=await request('/rest/v1/wfm_dashboard?select=id,body,updated_at&order=id')
+  if(!response.ok)throw Error('Nieuwste versie laden is mislukt.');
+  const rows=await response.json();
+  if(stamp!==epoch||generation!==syncGeneration)throw Error('Sessie gewijzigd. Probeer opnieuw.');
+  acceptRows(rows);
+ },
+ onSaved:saved=>{
+  if(!rowsById.has(saved.id))throw Error('Onverwacht opgeslagen document.');
+  syncGeneration++;
+  const rows=[...rowsById.values()].map(row=>row.id===saved.id?saved:row);
+  acceptRows(rows);
+  notify('Wijzigingen opgeslagen');
+ }
+})
 function lock(msg=''){
- epoch++;plan=[];token='';versionId='';state.modules.clear();state.search='';notice('')
+ epoch++;syncGeneration++;editAllowed=false;rowsById.clear();editor.reset();plan=[];token='';versionId='';state.modules.clear();state.search='';notice('')
  document.body.classList.add('locked')
  for(const id of ['workstreams','navigation','freshness','toast'])byId(id).textContent=''
  byId('content').innerHTML='<form class="panel login"><h1>WFM-dashboard</h1><label>Zakelijk e-mailadres<input required type="email" autocomplete="username"></label><label>Wachtwoord<input required type="password" minlength="10" autocomplete="current-password"></label><button class="button primary">Inloggen</button><button class="button" value="new">Eerste keer · account aanmaken</button><div role="status">'+esc(msg)+'</div></form>'
@@ -231,22 +272,34 @@ function lock(msg=''){
  }
 }
 byId('load').onclick=()=>{request('/auth/v1/logout?scope=local',{}).catch(()=>{});lock('Uitgelogd')}
-let busy=false
-async function sync(){
- if(!token||busy)return
- const stamp=epoch;busy=true
- try{
- const r=await request('/rest/v1/wfm_dashboard?select=id,body,updated_at&order=id')
- if(!r.ok)throw Error()
- const rows=await r.json();if(stamp!==epoch)return
+function acceptRows(rows){
  const read=id=>rows.find(x=>x.id===id).body
- const rev=JSON.stringify(rows)
+ const rev=JSON.stringify(rows);
  if(rev!==versionId){
- plan=JSON.parse(read('plan'));ingest(read('cao'),'projectlogboek.md');render();versionId=rev;document.body.classList.remove('locked')
+  const nextPlan=parsePlan(read('plan'));
+  ingest(read('cao'),'projectlogboek.md');
+  plan=nextPlan;rowsById=new Map(rows.map(row=>[row.id,row]));render();versionId=rev;document.body.classList.remove('locked');
  }
- byId('freshness').textContent='Bijgewerkt om '+new Date().toLocaleTimeString('nl-NL')
- }catch{if(stamp===epoch)lock('Geen toegang of verbinding. Log opnieuw in.')}
- finally{busy=false}
+ byId('freshness').textContent='Bijgewerkt om '+new Date().toLocaleTimeString('nl-NL');
+}
+let busyStamp=null;
+async function sync(){
+ if(!token||busyStamp===epoch||editor.isSaving())return
+ const stamp=epoch,generation=syncGeneration;busyStamp=stamp
+ try{
+  const r=await request('/rest/v1/wfm_dashboard?select=id,body,updated_at&order=id')
+  if(!r.ok)throw Error()
+  const rows=await r.json();if(stamp!==epoch||generation!==syncGeneration)return;
+  // A missing/unavailable capability endpoint never grants edit rights.
+  let allowed=false;
+  try{
+   const capability=await request('/rest/v1/rpc/wfm_dashboard_can_edit',{})
+   allowed=capability.ok&&(await capability.json())===true;
+  }catch{}
+  if(stamp!==epoch||generation!==syncGeneration)return;
+  editAllowed=allowed;acceptRows(rows);editor.update();
+ }catch{if(stamp===epoch&&generation===syncGeneration)lock('Geen toegang of verbinding. Log opnieuw in.')}
+ finally{if(busyStamp===stamp)busyStamp=null;}
 }
 setInterval(()=>{if(!document.hidden)sync()},60000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
