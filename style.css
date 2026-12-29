@@ -46,3 +46,45 @@ progress{width:0;flex:1;height:8px;accent-color:var(--status-good)}
 .line p{margin:5px 0;color:var(--text-2)}
 @media(max-width:1100px){#workstreams{display:none}.side-inner nav{flex-wrap:wrap}}
 @media(max-width:720px){.rail{display:grid;grid-template-columns:repeat(2,1fr)}.rail b{display:none}.stage{padding:7px}.project{grid-template-columns:1fr auto;gap:6px}.project .meter{grid-row:2;grid-column:1/-1}.project>span:last-child{display:none}}
+
+/* Project roadmap */
+#content{grid-template-columns:minmax(0,1fr)}
+.briefs,.journey,.stones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap-grid)}
+.brief,.stop,.stone,.trackname,.lanehead{font:inherit;color:var(--text);text-align:left}
+.brief{display:flex;flex-direction:column;align-items:stretch;gap:8px;border-top:3px solid var(--status-info);text-align:left}
+.brief>strong{font-size:var(--fs-18);line-height:1.2}
+.brief>span:not(.caps){color:var(--text-2);font-size:var(--fs-13)}
+.brief>small,.brief>.segments{margin-top:auto}
+.brief.past{border-top-color:var(--status-good)}
+.brief.now{border-top-color:var(--simian-yellow)}
+.brief.past .caps{color:var(--status-good)}
+.brief.future .caps{color:var(--status-info)}
+.brief.now .caps,.stop.now small{color:var(--status-amber)}
+.journey{grid-template-columns:repeat(5,minmax(0,1fr));gap:0}
+.stop,.trackname,.lanehead{background:none;border:0;padding:0}
+.stop{position:relative;text-align:center;padding:5px;border-radius:var(--r-sm)}
+.stop strong{display:block;margin:6px 0 1px}
+.stop:not(:last-child):after{content:'';position:absolute;top:21px;left:calc(50% + 20px);width:calc(100% - 40px);height:2px;background:var(--border)}
+.stop.past:after{background:var(--status-good)}
+.station{display:grid;place-items:center;margin:auto;width:34px;height:34px;background:var(--surface-raised);border:2px solid var(--border);border-radius:50%;font-weight:700}
+.now .station{background:var(--simian-yellow);color:var(--simian-yellow-ink);border-color:var(--simian-yellow);box-shadow:0 0 0 4px color-mix(in srgb,var(--simian-yellow) 15%,transparent)}
+.past .station{background:var(--status-good);color:var(--page)}
+.lane+.lane{margin-top:16px}
+.lanehead{font-weight:700;color:var(--text-2);margin-bottom:5px}
+.track{display:grid;grid-template-columns:minmax(156px,20%) 1fr;gap:20px;align-items:center;padding:8px 0;border-top:1px solid var(--border-subtle)}
+.stones{grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
+.stone{background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--r-sm);padding:9px 10px;font-size:var(--fs-13);font-weight:600;overflow-wrap:anywhere;line-height:1.35}
+.stone small{font-weight:400;margin-top:4px}
+.stone.good{--cue:var(--status-good)}
+.stone.current{--cue:var(--simian-yellow)}
+.stone.good,.stone.current{background:color-mix(in srgb,var(--cue) 10%,var(--surface-card));border-left:4px solid var(--cue)}
+.stone.good small:before{content:'✓ '}.stone.current small:before{content:'● '}
+.trackname{font-size:var(--fs-13)}
+.meter{margin-top:5px}
+.meter progress{appearance:none;border:0;border-radius:8px;overflow:hidden;background:var(--border)}
+progress::-webkit-progress-bar{background:var(--border)}
+progress::-webkit-progress-value{background:var(--status-good);border-radius:8px}
+progress::-moz-progress-bar{background:var(--status-good)}
+.stop:hover,.chosen,.brief:hover,.stone:hover,.trackname:hover,.lanehead:hover{background:var(--row-hover);outline:1px solid var(--border)}
+@media(max-width:1300px){.track{grid-template-columns:1fr;gap:6px}.trackname{display:flex;align-items:center;justify-content:space-between}.trackname .meter{width:26%}}
+@media(max-width:800px){.briefs{grid-template-columns:1fr}.brief.now{order:-1}.stones{grid-template-columns:repeat(2,minmax(0,1fr))}.journey{grid-template-columns:1fr}.stop{display:flex;align-items:center;gap:12px}.station{margin:0;width:28px;height:28px}.stop strong{margin:0}.stop small{margin-left:auto}.stop:not(:last-child):after{left:18px;top:33px;width:2px;height:10px}.panel-head{flex-wrap:wrap}}

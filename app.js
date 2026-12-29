@@ -104,14 +104,37 @@ function board(path){
  }).join('')+'</div>')+'</div><div class="grid">'+panel('Samenhang','<div class="chain">'+(links(deps)||'Startpunt')+'<b>↓</b><strong>'+esc(name)+'</strong><b>↓</b>'+(links(ids.filter(i=>plan[i][2].includes(f)))||'In gebruik')+'</div>')+
  (f===0?panel('Actuele fase',segmentBar(d.progress)+steps(d),go('module/cao/overview','Logboek openen')):panel('Beoogd resultaat',esc(items.at(-1).split('|')[1])))+'</div></div>'
  }
- const total=ids.reduce((a,i)=>a+counts(i)[1],-1),done=ids.reduce((a,i)=>a+counts(i)[0],tone(status(0,1))==='good'?-1:0)
- const rail='<div class="rail">'+phases.map((p,j)=>go('phase/'+j,'<small>Fase '+(j+1)+'</small><strong>'+p+'</strong>','stage '+(path==='phase/'+j?'selected':''))).join('<b>→</b>')+'</div>'
+ const all=ids.flatMap(i=>plan[i].slice(3).map((v,j)=>{
+   const [label,detail]=v.split('|'),s=status(i,j)
+   return {i,j,label,detail,s,kind:tone(s),phase:plan[i][1]}
+ }))
+ const unique=all.filter(x=>x.i!==1||x.j!==0)
+ const finished=unique.filter(x=>x.kind==='good')
+ const active=unique.filter(x=>x.kind==='current')
  const phase=path.startsWith('phase/')&&phases[f]
- return title(phase|| (full?'Centrale roadmap':'Projectoverzicht'),full||phase?'Voorgestelde volgorde · gezamenlijke mijlpalen tellen één keer':'WFM · '+d.date,go(full?'':'map',full?'Overzicht':'Hele roadmap →'))+
- panel('Van fundament tot livegang',rail)+
- (!full&&!phase?'<div class="grid equal">'+panel('Nu · CAO-regelregister','<strong>'+esc(safeField(d,'huidige fase'))+'</strong>'+segmentBar(d.progress)+'<p>'+inline(d.action)+'</p>',go('p/0','Details'))+panel('Eerste testversie','<p>Een fictieve medewerker van ingeplande dienst tot gecontroleerde proefexport.</p><div class="chain horizontal">'+[3,2,5,7].map((i,j)=>go('p/'+i,['Rooster','Uren','Export','Pilot'][j],'button small')).join(' → ')+'</div>',go('p/7','Pilot'))+'</div>':'')+
- (phase?'':panel('Bevestigde mijlpalen',bar(done,total)+'<small>Inclusief voorgestelde doelen. Openstaande voorstellen hebben nog geen bevestigde voortgang.</small>'))+
- phases.map((p,j)=>phase&&j!==f?'':panel(p,ids.filter(i=>plan[i][1]===j).map(tile).join(''))).join('')
+ const rail='<div class="journey">'+phases.map((p,j)=>{
+   const group=unique.filter(x=>x.phase===j),n=group.filter(x=>x.kind==='good').length
+   const now=group.some(x=>x.kind==='current'),done=n===group.length
+   return go('phase/'+j,'<span class="station">'+(done?'✓':j+1)+'</span><strong>'+esc(p)+'</strong><small>'+(now?'Nu · ':done?'Klaar · ':'')+n+' / '+group.length+' klaar</small>','stop '+(now?'now':done?'past':'')+(phase&&f===j?' chosen':''))
+ }).join('')+'</div>'
+ const focus=active[0],last=finished.at(-1),goal=unique.find(x=>x.i===7&&x.kind!=='good')||unique.find(x=>x.i===8&&x.kind!=='good')
+ function highlight(x,label,mode){
+  if(!x)return '<div class="panel"><small>'+label+'</small>Geen mijlpaal gemeld</div>'
+  return go('p/'+x.i,'<span class="caps">'+label+' ↗</span><strong>'+esc(x.label)+'</strong><span>'+esc(x.detail)+'</span>'+(mode==='now'&&x.i===0?segmentBar(d.progress):'<small>'+esc(plan[x.i][0])+' · '+esc(x.s)+'</small>'),'panel brief '+mode)
+ }
+ const highlights='<div class="briefs">'+highlight(last,'Opgeleverd','past')+highlight(focus,'Nu in uitvoering','now')+highlight(goal,'Doel','future')+'</div>'
+ const head=title(phase||(full?'Centrale roadmap':'Projectoverzicht'),'WFM · '+d.date,go(full?'':'map',full?'Overzicht':'Hele roadmap →','button primary'))
+ const strip=panel('Van fundament tot livegang',rail,'<span class="caption">'+finished.length+' van '+unique.length+' mijlpalen afgerond · inclusief voorstellen</span>')
+ if(!full&&!phase)return head+highlights+panel('Eerstvolgende actie',inline(d.action),go('module/cao/tasks','Opdrachten →'))+strip+panel('Actieve deelprojecten',ids.filter(i=>active.some(x=>x.i===i)).map(tile).join('')||'Geen actieve deelprojecten')
+ function track(i){
+  const [n,t]=counts(i)
+  return '<div class="track">'+go('p/'+i,'<strong>'+esc(plan[i][0])+' ›</strong>'+bar(n,t),'trackname')+'<div class="stones">'+all.filter(x=>x.i===i).map(x=>{
+    const shared=i===1&&x.j===0
+    return go('p/'+i,'<span>'+esc(x.label)+'</span><small>'+esc(shared?'Gedeeld met CAO':x.s)+'</small>','stone '+x.kind)
+  }).join('')+'</div></div>'
+ }
+ const lanes=phases.map((name,j)=>phase&&f!==j?'':'<section class="lane">'+go('phase/'+j,esc(name)+' ›','lanehead')+ids.filter(i=>plan[i][1]===j).map(track).join('')+'</section>').join('')
+ return head+strip+(phase?'':highlights)+panel('Mijlpalen per deelproject',lanes,'<span class="caption">Volgorde per rij · gedeelde rekenkern telt één keer</span>')
 }
 function render(){
  if(!plan.length)return
